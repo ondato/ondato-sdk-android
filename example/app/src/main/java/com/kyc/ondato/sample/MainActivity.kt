@@ -8,6 +8,7 @@ import com.ondato.sdk.Ondato
 import com.ondato.sdk.OndatoConfig
 import com.ondato.sdk.enums.Language
 import com.ondato.sdk.enums.OndatoError
+import com.ondato.sdk.error.OndatoFailure
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,12 +29,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startIdentification() {
-        Ondato.startIdentification(applicationContext, object : Ondato.ResultListener {
+        Ondato.startIdentification(applicationContext, object : Ondato.DetailedResultListener {
             override fun onSuccess(identificationId: String?) {
                 findViewById<TextView>(R.id.result_text_view)?.text = "Success"
             }
 
-            override fun onFailure(identificationId: String?, error: OndatoError) {
+            override fun onFailure(identificationId: String?, failure: OndatoFailure) {
                 findViewById<TextView>(R.id.result_text_view)?.text = "Failed"
             }
         })

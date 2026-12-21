@@ -19,6 +19,7 @@ This SDK provides a drop-in set of screens and tools for Android applications to
 - Modular design to help you seamlessly integrate the photo/video-capturing process into your application flow
 - Advanced image quality detection technology to ensure the quality of the captured images meets the requirement of the Ondato identity verification process, guaranteeing the best success rate
 - Direct image upload to the Ondato service, to simplify integration\*
+- User verification with digital ID services which can be embedded into the identity verification process.
 
 > [!IMPORTANT]
 > The SDK is only responsible for capturing and uploading photos/videos. You still need to access the [Ondato API](https://ondato.atlassian.net/wiki/spaces/PUB/pages/2334359560/Customer+onboarding+KYC+mobile+SDK+integration) to create and manage checks as well as generating session IDs.
@@ -43,7 +44,7 @@ Add SDK dependency to module level build.gradle file:
 
 ```groovy
 dependencies {
-    implementation "com.kyc.ondato:sdk-core:3.6.3"
+    implementation "com.kyc.ondato:sdk-core:3.7.0"
 }
 ```
 
@@ -57,14 +58,14 @@ dependencies {
 > For the first case scenario, instead of
 > ```groovy
 > dependencies {
->    implementation "com.kyc.ondato:sdk-core:3.6.3"
+>    implementation "com.kyc.ondato:sdk-core:3.7.0"
 > }
 >```
 > use the following:
 >
 > ```groovy
 > dependencies {
->    implementation "com.kyc.ondato:sdk:3.6.3"
+>    implementation "com.kyc.ondato:sdk:3.7.0"
 > }
 > ```
 >
@@ -72,7 +73,46 @@ dependencies {
 >
 > Alternatively, you can integrate `sdk-core` and `document-autoresolver` modules separately - see [automatic document capture section](#automatic-document-capture-module) for details.
 
-### 2. Creating the SDK configuration
+#### 2. Setting up redirect schemes (for digital ID, optional)
+
+For some services like authentication signing with digital ID, providing a manifest placeholder is important, otherwise the manifest merger will fail at compile time. By default, `${applicationId}.ondato-trinsic-android-redirect` as a callback scheme is used and no additional changes are required.
+
+If your application ID contains underscores, however, you will need to configure a different prefix. Choose a unique prefix for each app and build variant that can be installed together. The manifest placeholder name has to be `redirectSchemeApplicationId` and it must be according to the URI scheme building rules defined by [RFC 3986](https://www.rfc-editor.org/info/rfc3986/#section-3.1). As an example, where `com.example.my.app` is your application ID:
+```kotlin
+android {
+    defaultConfig {
+        manifestPlaceholders["redirectSchemeApplicationId"] = "com.example.my.app"
+    }
+}
+```
+After this, declare `xmlns:tools="http://schemas.android.com/tools"` on your app manifest's `<manifest>` element and add the following activity inside `<application>`:
+
+```xml
+<activity
+    android:name="com.ondato.sdk.ui.authentication.external.ExternalProviderCallbackActivity"
+    android:exported="true"
+    tools:node="replace">
+
+    <meta-data
+        android:name="com.ondato.sdk.redirectSchemeApplicationId"
+        android:value="${redirectSchemeApplicationId}" />
+
+    <intent-filter android:label="ondato-external-provider">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+
+        <data android:scheme="${redirectSchemeApplicationId}.ondato-trinsic-android-redirect" />
+    </intent-filter>
+</activity>
+```
+
+Both changes are required - setting the placeholder alone does not override the SDK's default.
+
+> [!NOTE]
+> If your application ID is compliant with [RFC 3986](https://www.rfc-editor.org/info/rfc3986/#section-3.1) and does not contain underscores, then this section **does not apply** for you.
+
+### 3. Creating the SDK configuration
 
 ```kotlin
     val config = OndatoConfig.Builder()
@@ -88,7 +128,6 @@ dependencies {
         .setSuccessScreenProvider { callback -> CustomSuccessFragment.newInstance(callback) }
         .setLoadingScreenProvider { CustomLoadingScreenFragment.newInstance() }
         .setInstructionsScreenProvider { mode, callback -> CustomInstructionsFragment.newInstance(mode, callback) }
-        .setTermsAndConditionsRules(true, 0L) // default parameters: true for enabling button after scrolling to the end of text, timeout for enabling the terms acceptance button is disabled
         .showComplianceTextDocSelect(false) // default is false
         .build()
 
@@ -97,7 +136,7 @@ dependencies {
 > In case Passive Liveness check is configured, please contact Ondato support team at [support@ondato.com](mailto:support@ondato.com) to check if your account is configured accordingly.
 
 
-### 3. Starting the flow
+### 4. Starting the flow
 
 There are two methods from the API that need to be called in order to start Ondato SDK:
 - `.init(config)` - this initialises the SDK with the given `config`, which can be set as described in "creating the SDK configuration" block.
@@ -139,21 +178,22 @@ The logs generated by Ondato SDK will always have `OndatoSDK` as its log emitter
 
 `Ondato.ResultListener` contains two callbacks - one for success and one for failure cases. The `onFailure()` method also returns the following errors based on end user or other actions:
 
-| Status name                 | Status message                                                    |
-|-----------------------------|-------------------------------------------------------------------|
-| BAD_FLOW_SETUP              | “The setup has no steps or is misconfigured“                      |
-| CONSENT_DECLINED            | “User has declined consent”                                       |
-| FAILURE_EXIT                | “Process failed by rejection”                                     |
-| INVALID_ID                  | “Invalid session ID or access token provided”                     |
-| UNAUTHORIZED                | “Session ID does not have access to this resource”                |
-| INTERNAL_SERVER_ERROR       | “Internal server error”                                           |
-| ABORTED                     | “User has aborted the process”                                    |
-| NFC_NOT_SUPPORTED           | “NFC is not supported in NFC mandatory or optional mode”          |
-| RECORDER_FAILURE            | “Screen recorder cannot be started on the device”                 |
-| TOO_MANY_ATTEMPTS           | “Number of max attempts reached when trying to authenticate face” |
-| NO_AVAILABLE_DOCUMENT_TYPES | “The setup has no available document types”                       |
-| SESSION_ALREADY_RUNNING     | "An identification session is already running"                    |
-| GENERIC                     | “Unknown error”                                                   |
+| Status name                  | Status message                                                              |
+|------------------------------|-----------------------------------------------------------------------------|
+| BAD_FLOW_SETUP               | “The setup has no steps or is misconfigured“                                |
+| CONSENT_DECLINED             | “User has declined consent”                                                 |
+| FAILURE_EXIT                 | “Process failed by rejection”                                               |
+| INVALID_ID                   | “Invalid session ID or access token provided”                               |
+| UNAUTHORIZED                 | “Session ID does not have access to this resource”                          |
+| INTERNAL_SERVER_ERROR        | “Internal server error”                                                     |
+| ABORTED                      | “User has aborted the process”                                              |
+| SESSION_EXPIRED              | “Session has expired”                                                       |
+| NFC_NOT_SUPPORTED            | “NFC is not supported in NFC mandatory or optional mode”                    |
+| RECORDER_FAILURE             | “Screen recorder cannot be started on the device”                           |
+| TOO_MANY_ATTEMPTS            | “Number of max attempts reached when trying to authenticate face”           |
+| TOO_MANY_ATTEMPTS_DIGITAL_ID | “Number of max attempts reached when trying to pass digital identification” |
+| NO_AVAILABLE_DOCUMENT_TYPES  | “The setup has no available document types”                                 |
+| GENERIC                      | “Unknown error”                                                             |
 
 ---
 
@@ -237,7 +277,8 @@ The SDK supports the following values inside the whitelabel JSON file:
       "statusBarColor": "#64749C", // Default: brand.colors.primaryColor
       "navigationBarColor": "#FFFFFF", // Default: brand.colors.backgroundColor
 
-      "certificateColor": "#6D7580" // Type: String  |  Default: brand.colors.grey600
+      "certificateColor": "#6D7580", // Type: String  |  Default: brand.colors.grey600
+      "highlightedTextColor": "#64749C" // Type: String  |  Default: brand.colors.primaryColor
     },
 
     "baseComponentStyling": {
@@ -602,44 +643,48 @@ The list of overridable illustrations:
 
 **Standard drawable (`/res/drawable`):**
 
-| File name | description |
-| ------ | ------ |
-| ondato_alert_triangle | Triangle next to `Please make sure` bullet points       |
-| ondato_ic_close | Close navigation icon in navigation top bar     |
-| ondato_ic_back | Back arrow in navigation top bar       |
-| ondato_ic_interrupted | "X" shaped icon shown on an interruption screen        |
-| ondato_ic_camera | Camera icon next to a primary/secondary button text |
-| ondato_arrow_right_circle | Document selection screen circled right arrow icon next to the document type |
-| ondato_ic_passport | Document selection screen passport type icon |
-| ondato_ic_id | Document selection screen ID card type icon |
-| ondato_ic_driving_license | Document selection screen driving license type icon |
-| ondato_ic_residence_permit | Document selection screen residence permit type icon |
-| ondato_ic_success_new | Generic checkmark icon used for identification success and other success action related screens      |
-| ondato_ic_error | Generic "X" shaped error icon used for identification failure and other error screens       |
-| ondato_ic_upload_icon | Proof-of-Address file upload icon |
-| ondato_ic_uploaded_file_icon | Proof-of-Address file upload icon when the file is selected for upload by the user |
-
+| File name                    | description                                                                                     |
+|------------------------------|-------------------------------------------------------------------------------------------------|
+| ondato_alert_triangle        | Triangle next to `Please make sure` bullet points                                               |
+| ondato_ic_close              | Close navigation icon in navigation top bar                                                     |
+| ondato_ic_back               | Back arrow in navigation top bar                                                                |
+| ondato_ic_interrupted        | "X" shaped icon shown on an interruption screen                                                 |
+| ondato_ic_camera             | Camera icon next to a primary/secondary button text                                             |
+| ondato_arrow_right_circle    | Document selection screen circled right arrow icon next to the document type                    |
+| ondato_ic_passport           | Document selection screen passport type icon                                                    |
+| ondato_ic_id                 | Document selection screen ID card type icon                                                     |
+| ondato_ic_driving_license    | Document selection screen driving license type icon                                             |
+| ondato_ic_residence_permit   | Document selection screen residence permit type icon                                            |
+| ondato_ic_success_new        | Generic checkmark icon used for identification success and other success action related screens |
+| ondato_ic_error              | Generic "X" shaped error icon used for identification failure and other error screens           |
+| ondato_ic_upload_icon        | Proof-of-Address file upload icon                                                               |
+| ondato_ic_uploaded_file_icon | Proof-of-Address file upload icon when the file is selected for upload by the user              |
 
 **Lottie (`/res/raw`):**
 
-| File name | description |
-| ------ | ------ |
-| passport_main_page | Used in document capture instructions screen when a passport is selected      |
-| id_front | Used in document capture instructions screen when an ID card is selected and its front side needs to be captured       |
-| id_back | Used in document capture instructions screen when an ID card is selected and its back side needs to be captured. Also used for residence permit back side capturing instructions       |
-| residence_permit | Used in document capture instructions screen when a residence permit is selected and its front side needs to be captured       |
-| driving_license | Used in document capture instructions screen when an driving license is selected and its front side needs to be captured       |
-| document_back | Used in document capture instructions screen when an driving license is selected and its back side needs to be captured       |
-| face_capture | Used in instructions screen when the user needs to perform a face authentication       |
-| face_with_document | Used in document capture instructions screen when the user needs to capture own face with a document next to it |
-| proof_of_address | Used in document capture instructions screen when a proof-of-address is selected |
-| document_card_front_animation | Camera animation inside the frame when an ID card/driving license/residence permit front side needs to be captured       |
-| document_card_back_animation | Camera animation inside the frame when an ID card/driving license/residence permit back side needs to be captured       |
-| passport_main_page_animation | Camera animation inside the frame when a passport needs to be captured       |
-| selfie_and_document | Camera animation inside the frame when a user selfie with a document needs to be captured |
-| waiting_page_animation | Animation shown in the identification waiting screen |
-| small_spinner | Animated bullet points shown in the identification waiting screen |
-| modal_question | Used in confirmation pop-up (question mark icon) when denying terms and conditions |
+| File name                     | Description                                                                                                                                                                      |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| passport_main_page            | Used in document capture instructions screen when a passport is selected                                                                                                         |
+| id_front                      | Used in document capture instructions screen when an ID card is selected and its front side needs to be captured                                                                 |
+| id_back                       | Used in document capture instructions screen when an ID card is selected and its back side needs to be captured. Also used for residence permit back side capturing instructions |
+| residence_permit              | Used in document capture instructions screen when a residence permit is selected and its front side needs to be captured                                                         |
+| driving_license               | Used in document capture instructions screen when an driving license is selected and its front side needs to be captured                                                         |
+| document_back                 | Used in document capture instructions screen when an driving license is selected and its back side needs to be captured                                                          |
+| face_capture                  | Used in instructions screen when the user needs to perform a face authentication                                                                                                 |
+| face_with_document            | Used in document capture instructions screen when the user needs to capture own face with a document next to it                                                                  |
+| proof_of_address              | Used in document capture instructions screen when a proof-of-address is selected                                                                                                 |
+| uncertain_age                 | Used in age verification flows when the first try of verifying user's age is unsuccessful                                                                                        |
+| document_card_front_animation | Camera animation inside the frame when an ID card/driving license/residence permit front side needs to be captured                                                               |
+| document_card_back_animation  | Camera animation inside the frame when an ID card/driving license/residence permit back side needs to be captured                                                                |
+| passport_main_page_animation  | Camera animation inside the frame when a passport needs to be captured                                                                                                           |
+| selfie_and_document           | Camera animation inside the frame when a user selfie with a document needs to be captured                                                                                        |
+| waiting_page_animation        | Animation shown in the identification waiting screen                                                                                                                             |
+| small_spinner                 | Animated bullet points shown in the identification waiting screen                                                                                                                |
+| camera_permissions            | Used in camera permission warning screen, when the user denies the permission                                                                                                    |
+| microphone_permissions        | Used in microphone permission warning screen, when the user denies the permission                                                                                                |
+| rotate_device_to_vertical     | Animation shown when the user's device is in landscape mode                                                                                                                      |
+| modal_question                | Used in confirmation pop-up (question mark icon) when denying terms and conditions                                                                                               |
+| session_expiration            | Used in session ending pop-up (wall clock icon) when the user nears the end of the session time                                                                                  |
 
 ### 8. Custom fonts
 
@@ -663,8 +708,8 @@ If your identification configuration has NFC enabled and can be used in your flo
 
 ```groovy
 dependencies {
-    implementation "com.kyc.ondato:sdk-core:3.6.3"
-    implementation "com.kyc.ondato:nfc-reader:3.6.3"
+    implementation "com.kyc.ondato:sdk-core:3.7.0"
+    implementation "com.kyc.ondato:nfc-reader:3.7.0"
 }
 ```
 
@@ -679,8 +724,8 @@ If your identification configuration has screen recording enabled and can be use
 
 ```groovy
 dependencies {
-    implementation "com.kyc.ondato:sdk-core:3.6.3"
-    implementation "com.kyc.ondato:screen-recorder:3.6.3"
+    implementation "com.kyc.ondato:sdk-core:3.7.0"
+    implementation "com.kyc.ondato:screen-recorder:3.7.0"
 }
 ```
 
@@ -697,14 +742,14 @@ If your identification configuration has document autocapture enabled and can be
 
 ```groovy
 dependencies {
-    implementation "com.kyc.ondato:sdk-core:3.6.3"
-    implementation "com.kyc.ondato:document-autoresolver:3.6.3"
+    implementation "com.kyc.ondato:sdk-core:3.7.0"
+    implementation "com.kyc.ondato:document-autoresolver:3.7.0"
 }
 ```
 
 By adding this dependency you will be able to use ML-based document recognition and capturing algorithms, increasing the identification success rates and creates less hassle than capturing document images themselves manually.
 
-Automatic document capture is valid for all types of documents, although proof-of-address documents cannot be captured automatically as of the current version (v.3.6.3).
+Automatic document capture is valid for all types of documents, although proof-of-address documents cannot be captured automatically as of the current version (v.3.7.0).
 
 > [!WARNING]
 > In most of the cases, the automatic document capture inside the flow setup configuration **is enabled by default**, so this module is necessary if you want to avoid runtime crashes which indicates that the SDK was improperly set up, i.e. it had missing modules. Please consult with the Ondato support team at [support@ondato.com](mailto:support@ondato.com) to check if your account has this configuration enabled or disabled.
@@ -714,12 +759,12 @@ Automatic document capture is valid for all types of documents, although proof-o
 ## SDK sizing
 The package size can differ, depending on which version of the SDK you are using, but for most cases, it stays under a similar package size.
 
-| Module                    | Size     |
-|---------------------------|----------|
-| sdk-core                  | 2.5 MB   |
-| document-autoresolver     | 5.6 MB   |
-| nfc-reader                | 0.616 MB |
-| screen-recorder           | 0.069 MB |
+| Module                | Size     |
+|-----------------------|----------|
+| sdk-core              | 3.1 MB   |
+| document-autoresolver | 5.6 MB   |
+| nfc-reader            | 0.618 MB |
+| screen-recorder       | 0.080 MB |
 
 Using AABs, enabling code minification and resource shrinking on your own app can greatly reduce the overall package size, therefore, the declared numbers here can actually be lower for the final result when you are publishing your app.
 
