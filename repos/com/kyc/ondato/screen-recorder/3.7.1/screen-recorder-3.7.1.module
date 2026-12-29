@@ -1,0 +1,125 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.kyc.ondato",
+    "module": "screen-recorder",
+    "version": "3.7.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "com.kyc.ondato",
+          "module": "sdk-core",
+          "version": {
+            "requires": "3.7.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.21"
+          }
+        },
+        {
+          "group": "androidx.databinding",
+          "module": "viewbinding",
+          "version": {
+            "requires": "9.2.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "screen-recorder-3.7.1.aar",
+          "url": "screen-recorder-3.7.1.aar",
+          "size": 83352,
+          "sha512": "fc5ee028c04e074e0f3080425ca7b9c762022f9bc64f2744ce261ceab71f6d6a0c16ae8257fd72186d748cc16ce8e19f09d26f9c4014d403147da5338484998d",
+          "sha256": "f21055906f009433497e202637e66f2229d396f8e4b81c2ee905d08479eed9c3",
+          "sha1": "bb35576ba0af93907f94956568631f054e2ba5f3",
+          "md5": "d4f87d4c52d61a0c059cee0dbdb08233"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.core",
+          "module": "core-ktx",
+          "version": {
+            "requires": "1.18.0"
+          }
+        },
+        {
+          "group": "androidx.appcompat",
+          "module": "appcompat",
+          "version": {
+            "requires": "1.7.1"
+          }
+        },
+        {
+          "group": "com.facetec",
+          "module": "facetec-sdk",
+          "version": {
+            "requires": "10.1.31"
+          }
+        },
+        {
+          "group": "com.kyc.ondato",
+          "module": "sdk-core",
+          "version": {
+            "requires": "3.7.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.21"
+          }
+        },
+        {
+          "group": "androidx.databinding",
+          "module": "viewbinding",
+          "version": {
+            "requires": "9.2.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "screen-recorder-3.7.1.aar",
+          "url": "screen-recorder-3.7.1.aar",
+          "size": 83352,
+          "sha512": "fc5ee028c04e074e0f3080425ca7b9c762022f9bc64f2744ce261ceab71f6d6a0c16ae8257fd72186d748cc16ce8e19f09d26f9c4014d403147da5338484998d",
+          "sha256": "f21055906f009433497e202637e66f2229d396f8e4b81c2ee905d08479eed9c3",
+          "sha1": "bb35576ba0af93907f94956568631f054e2ba5f3",
+          "md5": "d4f87d4c52d61a0c059cee0dbdb08233"
+        }
+      ]
+    }
+  ]
+}
